@@ -1,59 +1,29 @@
-import {
-  Controller,
-  Post,
-  Body,
-  Get,
-  UseGuards,
-  Request,
-} from '@nestjs/common';
-import { UsersService } from './users.service';
-import { CreateUserDto } from './dto/create-user.dto';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBody,
-  ApiBearerAuth,
-} from '@nestjs/swagger';
-import { Public } from 'src/auth/decorators/public.decorator';
-import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
-import { UserDocument } from './schemas/user.schema';
-
-interface AuthenticatedRequest {
-  user: Omit<UserDocument, 'password'>;
-}
+import { Body, Controller, Get, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { CurrentUserId } from '../auth/current-user.decorator.js';
+import { Public } from '../auth/public.decorator.js';
+import { RegisterDto } from './register.dto.js';
+import { UsersService } from './users.service.js';
 
 @ApiTags('Users')
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
+  /** Create an account */
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('register')
-  @ApiOperation({ summary: 'Register a new user' })
-  @ApiBody({ type: CreateUserDto })
-  @ApiResponse({
-    status: 201,
-    description: 'The user has been successfully created.',
-  })
-  @ApiResponse({
-    status: 409,
-    description: 'A user with this email already exists.',
-  })
-  create(@Body() createUserDto: CreateUserDto) {
-    return this.usersService.create(createUserDto);
+  register(@Body() { email, password }: RegisterDto) {
+    return this.usersService.register(email, password);
   }
 
-  @UseGuards(JwtAuthGuard)
-  @Get('me')
-  @ApiOperation({ summary: 'Get the profile of the current user' })
+  /** Get your own profile */
   @ApiBearerAuth()
-  @ApiResponse({
-    status: 200,
-    description: 'The user profile has been successfully retrieved.',
-  })
-  @ApiResponse({ status: 401, description: 'Unauthorized.' })
-  getProfile(@Request() req: AuthenticatedRequest) {
-    return req.user;
+  @Get('me')
+  async me(@CurrentUserId() userId: string) {
+    const [user] = await this.usersService.findPublic([userId]);
+    return user;
   }
 }

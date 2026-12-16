@@ -1,24 +1,17 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import mongoose, { HydratedDocument } from 'mongoose';
-import { UserDocument } from '../../users/schemas/user.schema';
-import { GroupDocument } from './group.schema';
+import { type HydratedDocument, SchemaTypes, Types } from 'mongoose';
 
-export type JoinRequestDocument = HydratedDocument<JoinRequest>;
-
-@Schema({ timestamps: true })
+@Schema({ timestamps: { createdAt: true, updatedAt: false } })
 export class JoinRequest {
-  @Prop({ type: mongoose.Schema.Types.ObjectId, ref: 'Group', required: true })
-  group: GroupDocument;
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Group', required: true })
+  group: Types.ObjectId;
 
-  @Prop({ type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true })
-  user: UserDocument;
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
+  user: Types.ObjectId;
 
-  @Prop({
-    type: String,
-    enum: ['pending', 'approved', 'declined'],
-    default: 'pending',
-  })
-  status: 'pending' | 'approved' | 'declined';
+  createdAt: Date;
 }
 
+export type JoinRequestDocument = HydratedDocument<JoinRequest>;
 export const JoinRequestSchema = SchemaFactory.createForClass(JoinRequest);
+JoinRequestSchema.index({ group: 1, user: 1 }, { unique: true });

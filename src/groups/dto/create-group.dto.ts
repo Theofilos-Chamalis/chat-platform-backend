@@ -1,54 +1,44 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ArrayMaxSize,
+  ArrayUnique,
   IsArray,
-  IsEnum,
+  IsIn,
+  IsInt,
+  IsMongoId,
   IsNotEmpty,
-  IsNumber,
-  IsOptional,
   IsString,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
+import { GROUP_TYPES, type GroupType } from '../schemas/group.schema.js';
 
 export class CreateGroupDto {
-  @ApiProperty({
-    example: 'My Awesome Group',
-    description: 'The name of the group',
-    maxLength: 100,
-  })
+  /** @example 'Weekend hikers' */
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
   name: string;
 
-  @ApiProperty({
-    enum: ['public', 'private'],
-    example: 'public',
-    description: 'The type of the group',
-  })
-  @IsEnum(['public', 'private'])
-  @IsNotEmpty()
-  type: 'public' | 'private';
+  /**
+   * Anyone can join a public group. Private groups need the owner's approval.
+   * @example 'public'
+   */
+  @IsIn(GROUP_TYPES)
+  type: GroupType;
 
-  @ApiProperty({
-    example: 50,
-    description: 'The maximum number of members allowed in the group',
-    minimum: 2,
-  })
-  @IsNumber()
+  @ApiPropertyOptional()
+  @IsInt()
   @Min(2)
-  @IsOptional()
-  maxMembers?: number;
+  @Max(500)
+  maxMembers: number = 100;
 
-  @ApiProperty({
-    description:
-      'An optional array of user IDs to invite to the group upon creation',
-    type: [String],
-    required: false,
-    example: ['60f7e6c9b5d5d8a0c4f5a3b2', '60f7e6c9b5d5d8a0c4f5a3b3'],
-  })
+  /** Ids of people to add right away */
+  @ApiPropertyOptional()
   @IsArray()
-  @IsString({ each: true })
-  @IsOptional()
-  initialMembers?: string[];
+  @ArrayUnique()
+  @ArrayMaxSize(499)
+  @IsMongoId({ each: true })
+  initialMembers: string[] = [];
 }

@@ -1,24 +1,20 @@
 import { Module } from '@nestjs/common';
-import { ChatsService } from './chats.service';
-import { ChatsGateway } from './chats.gateway';
 import { MongooseModule } from '@nestjs/mongoose';
-import { Message, MessageSchema } from './schemas/message.schema';
-import { GroupsModule } from 'src/groups/groups.module';
-import { AuthModule } from 'src/auth/auth.module';
-import { UsersModule } from 'src/users/users.module';
-import { ChatsController } from './chats.controller';
-import { CommonModule } from 'src/common/common.module';
+import { AuthModule } from '../auth/auth.module.js';
+import { EncryptionService } from '../common/encryption.service.js';
+import { GroupsModule } from '../groups/groups.module.js';
+import { ChatsController } from './chats.controller.js';
+import { ChatsGateway } from './chats.gateway.js';
+import { ChatsService } from './chats.service.js';
+import { Message, MessageSchema } from './schemas/message.schema.js';
 
 @Module({
   imports: [
-    MongooseModule.forFeature([{ name: Message.name, schema: MessageSchema }]),
-    GroupsModule,
     AuthModule,
-    UsersModule,
-    CommonModule,
+    GroupsModule,
+    MongooseModule.forFeature([{ name: Message.name, schema: MessageSchema }]),
   ],
   controllers: [ChatsController],
-  providers: [ChatsGateway, ChatsService],
-  exports: [ChatsService],
+  providers: [ChatsGateway, ChatsService, EncryptionService],
 })
 export class ChatsModule {}

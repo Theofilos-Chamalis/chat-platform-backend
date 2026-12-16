@@ -1,23 +1,26 @@
 import { Module } from '@nestjs/common';
-import { GroupsService } from './groups.service';
-import { GroupsController } from './groups.controller';
 import { MongooseModule } from '@nestjs/mongoose';
-import { Group, GroupSchema } from './schemas/group.schema';
-import { JoinRequest, JoinRequestSchema } from './schemas/join-request.schema';
+import { UsersModule } from '../users/users.module.js';
+import { GroupsController } from './groups.controller.js';
+import { GroupsService } from './groups.service.js';
+import { Group, GroupSchema } from './schemas/group.schema.js';
 import {
-  LeftGroupCooldown,
-  LeftGroupCooldownSchema,
-} from './schemas/left-group-cooldown.schema';
-import { UsersModule } from '../users/users.module';
+  JoinRequest,
+  JoinRequestSchema,
+} from './schemas/join-request.schema.js';
+import {
+  RejoinCooldown,
+  RejoinCooldownSchema,
+} from './schemas/rejoin-cooldown.schema.js';
 
 @Module({
   imports: [
+    UsersModule,
     MongooseModule.forFeature([
       { name: Group.name, schema: GroupSchema },
       { name: JoinRequest.name, schema: JoinRequestSchema },
-      { name: LeftGroupCooldown.name, schema: LeftGroupCooldownSchema },
+      { name: RejoinCooldown.name, schema: RejoinCooldownSchema },
     ]),
-    UsersModule,
   ],
   controllers: [GroupsController],
   providers: [GroupsService],

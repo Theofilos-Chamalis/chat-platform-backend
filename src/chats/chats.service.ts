@@ -1,38 +1,73 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { Message, MessageDocument } from './schemas/message.schema';
-import { SendMessageDto } from './dto/send-message.dto';
+import type { Model } from 'mongoose';
+import { concatMap, type Subscription } from 'rxjs';
+import { EncryptionService } from '../common/encryption.service.js';
+import { GroupsService } from '../groups/groups.service.js';
+import type { MessagePageDto } from './dto/message-page.dto.js';
+import { Message, type MessageDocument } from './schemas/message.schema.js';
 
 @Injectable()
-export class ChatsService {
-  private readonly logger = new Logger(ChatsService.name);
+export class ChatsService implements OnModuleInit, OnModuleDestroy {
+  private subscription: Subscription;
 
   constructor(
-    @InjectModel(Message.name) private messageModel: Model<MessageDocument>,
+    @InjectModel(Message.name) private readonly messageModel: Model<Message>,
+    private readonly groupsService: GroupsService,
+    private readonly encryptionService: EncryptionService,
   ) {}
 
-  async createMessage(
-    sendMessageDto: SendMessageDto,
-    senderId: string,
-  ): Promise<MessageDocument> {
-    const { groupId, content } = sendMessageDto;
-    this.logger.debug(`User ${senderId} creating message in group ${groupId}`);
-    const createdMessage = new this.messageModel({
-      group: groupId,
-      sender: senderId,
-      content,
-      timestamp: new Date(),
-    });
-    const savedMessage = await createdMessage.save();
-    this.logger.log(
-      `Message ${savedMessage._id.toString()} saved to database.`,
-    );
-    return savedMessage.populate('sender');
+  onModuleInit(): void {
+    this.subscription = this.groupsService.groupDeleted
+      .pipe(
+        concatMap(({ groupId }) =>
+          this.messageModel.deleteMany({ group: groupId }),
+        ),
+      )
+      .subscribe();
   }
 
-  async getMessages(groupId: string): Promise<MessageDocument[]> {
-    this.logger.debug(`Fetching messages for group ${groupId}`);
-    return this.messageModel.find({ group: groupId }).populate('sender').exec();
+  onModuleDestroy(): void {
+    this.subscription.unsubscribe();
+  }
+
+  async send(groupId: string, senderId: string, content: string) {
+    await this.groupsService.getAsMember(groupId, senderId);
+    const message = await this.messageModel.create({
+      group: groupId,
+      sender: senderId,
+      encryptedContent: this.encryptionService.encrypt(content, groupId),
+    });
+    return this.read(message);
+  }
+
+  async findPage(
+    groupId: string,
+    userId: string,
+    { before, limit }: MessagePageDto,
+  ) {
+    await this.groupsService.getAsMember(groupId, userId);
+    const messages = await this.messageModel
+      .find({ group: groupId, ...(before && { _id: { $lt: before } }) })
+      .sort({ _id: -1 })
+      .limit(limit);
+    return messages.map((message) => this.read(message));
+  }
+
+  private read({
+    id,
+    group,
+    sender,
+    encryptedContent,
+    createdAt,
+  }: MessageDocument) {
+    const groupId = String(group);
+    return {
+      id: id as string,
+      groupId,
+      senderId: String(sender),
+      content: this.encryptionService.decrypt(encryptedContent, groupId),
+      createdAt,
+    };
   }
 }
