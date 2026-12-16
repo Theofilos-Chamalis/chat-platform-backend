@@ -1,38 +1,30 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import mongoose, { HydratedDocument } from 'mongoose';
-import { UserDocument } from '../../users/schemas/user.schema';
+import { type HydratedDocument, SchemaTypes, Types } from 'mongoose';
 
-export type GroupDocument = HydratedDocument<Group>;
+export const GROUP_TYPES = ['public', 'private'] as const;
+export type GroupType = (typeof GROUP_TYPES)[number];
 
 @Schema({ timestamps: true })
-export class BannedUser {
-  @Prop({ type: mongoose.Schema.Types.ObjectId, ref: 'User' })
-  user: UserDocument;
-
-  @Prop({ default: Date.now })
-  bannedAt: Date;
-}
-const BannedUserSchema = SchemaFactory.createForClass(BannedUser);
-
-@Schema({ timestamps: true, autoCreate: true })
 export class Group {
-  @Prop({ required: true })
+  @Prop({ required: true, trim: true })
   name: string;
 
-  @Prop({ type: String, enum: ['public', 'private'], required: true })
-  type: 'public' | 'private';
+  @Prop({ type: String, enum: GROUP_TYPES, required: true })
+  type: GroupType;
 
-  @Prop({ type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true })
-  owner: UserDocument;
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
+  owner: Types.ObjectId;
 
-  @Prop([{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }])
-  members: UserDocument[];
+  @Prop({ type: [SchemaTypes.ObjectId], ref: 'User', index: true })
+  members: Types.ObjectId[];
 
-  @Prop({ min: 2 })
+  @Prop({ type: [SchemaTypes.ObjectId], ref: 'User' })
+  banned: Types.ObjectId[];
+
+  @Prop({ required: true, min: 2 })
   maxMembers: number;
-
-  @Prop({ type: [BannedUserSchema], default: [] })
-  bannedUsers: BannedUser[];
 }
 
+export type GroupDocument = HydratedDocument<Group>;
 export const GroupSchema = SchemaFactory.createForClass(Group);
+GroupSchema.index({ type: 1, _id: -1 });

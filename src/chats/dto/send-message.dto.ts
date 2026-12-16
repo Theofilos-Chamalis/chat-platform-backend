@@ -1,20 +1,9 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsMongoId, IsNotEmpty, IsString } from 'class-validator';
+import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { RoomDto } from './room.dto.js';
 
-export class SendMessageDto {
-  @ApiProperty({
-    description: 'The ID of the group where the message is being sent',
-    example: '60f7e6c9b5d5d8a0c4f5a3b1',
-  })
-  @IsMongoId()
-  @IsNotEmpty()
-  groupId: string;
-
-  @ApiProperty({
-    description: 'The content of the message',
-    example: 'Hello everyone!',
-  })
+export class SendMessageDto extends RoomDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(4000)
   content: string;
 }

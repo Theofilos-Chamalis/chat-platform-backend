@@ -1,0 +1,21 @@
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    ports: ['4040:4040']
+    env_file: .env
+    environment:
+      PORT: 4040
+      MONGODB_URI: mongodb://mongo:27017/chat-platform
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  mongo:
+    image: ghcr.io/theofilos-chamalis/mongodb-slim:9
+    restart: unless-stopped
+    ports: ['127.0.0.1:27017:27017']
+    volumes: ['mongo-data:/data/db']
+
+volumes:
+  mongo-data:
